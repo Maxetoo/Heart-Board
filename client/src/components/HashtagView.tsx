@@ -8,6 +8,7 @@ import { PostCard } from './PostCard';
 import { RegisteredUser, PostVisibility } from '../types';
 import { ShareProfileModal } from './ShareProfileModal';
 import { CanvasReadOnlyCard } from './CreateAppreciationModal';
+import { SkeletonBlock } from './SmartImage';
 import { formatCount, plural } from '../lib/format';
 
 export interface HashtagViewProps {
@@ -23,6 +24,8 @@ export interface HashtagViewProps {
    * arrive, or if that request failed — the view then counts what it has.
    */
   stats?: { boards: number; messages: number; curators?: number } | null;
+  /** The tag's boards are still loading: show skeletons, not the empty state. */
+  loading?: boolean;
 }
 
 export const HashtagView: React.FC<HashtagViewProps> = ({
@@ -32,6 +35,7 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
   onCreateBoard,
   onPostClick,
   stats = null,
+  loading = false,
 }) => {
   const [searchQuery] = useState('');
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -139,7 +143,9 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
           {/* Hashtag Avatar Circle: the newest board, its bottom clipped by
               the circle; '#' while the tag has none. */}
           <div className="w-44 h-44 sm:w-32 sm:h-32 rounded-full bg-[#FAF0EC] flex items-center justify-center shrink-0 mb-5 sm:mb-4 relative overflow-hidden group-hover:scale-105 transition-transform">
-            {latestPost ? (
+            {loading ? (
+              <SkeletonBlock className="w-full h-full" rounded="rounded-full" />
+            ) : latestPost ? (
               <div className="absolute left-1/2 top-[22%] w-[58%] aspect-[254/350] -translate-x-1/2 pointer-events-none">
                 <CanvasReadOnlyCard
                   canvasElements={latestPost.canvasElements || []}
@@ -151,9 +157,7 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
                 />
               </div>
             ) : (
-              <div className="w-24 h-24 sm:w-20 sm:h-20 rounded-full bg-[#FFB5A9]/20 flex items-center justify-center text-[#FE6349]">
-                <Hash className="w-12 h-12 stroke-[2.5]" />
-              </div>
+              <Hash className="w-12 h-12 stroke-[2.5] text-[#FE6349]" />
             )}
           </div>
 
@@ -172,12 +176,20 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
 
           {/* Sub-stats label */}
           <p className="shrink-0 text-sm font-semibold text-[#808897] tracking-tight truncate max-w-full">
-            {boardsDisplay} &nbsp;|&nbsp; {messagesDisplay} &nbsp;|&nbsp; {curatorsDisplay}
+            {loading ? (
+              <SkeletonBlock className="inline-block h-4 w-52 align-middle" rounded="rounded-full" />
+            ) : (
+              <>{boardsDisplay} &nbsp;|&nbsp; {messagesDisplay} &nbsp;|&nbsp; {curatorsDisplay}</>
+            )}
           </p>
         </div>
 
         {/* SLOT 2..N: Message Boards in Platform Visual Style */}
-        {filteredPosts.map((post) => (
+        {loading && Array.from({ length: 3 }).map((_, i) => (
+          <SkeletonBlock key={`skeleton-${i}`} className="w-full aspect-[380/474]" rounded="rounded-[2.5rem]" />
+        ))}
+
+        {!loading && filteredPosts.map((post) => (
           <div key={post.id} className="h-full">
             <PostCard 
               post={post} 
@@ -188,9 +200,9 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
       </div>
 
       {/* Empty State if no filtered posts */}
-      {filteredPosts.length === 0 && (
-        <div className="mt-12 text-center py-16 bg-gray-25 rounded-[2.5rem] border border-dashed border-gray-200 max-w-2xl mx-auto">
-          <div className="w-16 h-16 rounded-full bg-rose-50 text-[#FE6349] flex items-center justify-center mx-auto mb-4">
+      {!loading && filteredPosts.length === 0 && (
+        <div className="mt-12 text-center py-16 px-6 bg-[#FAF0EC] rounded-[2.5rem] border border-dashed border-rose-200/70 max-w-2xl mx-auto">
+          <div className="w-16 h-16 rounded-full bg-white text-[#FE6349] flex items-center justify-center mx-auto mb-4">
             <Hash className="w-8 h-8" />
           </div>
           <h3 className="text-xl font-bold text-[#1A1B25] mb-2">

@@ -1978,6 +1978,8 @@ const App: React.FC = () => {
   const [profileLoading, setProfileLoading] = useState(false);
   /** Boards carrying the hashtag on screen, from GET /board/hashtag/:tag. */
   const [hashtagBoards, setHashtagBoards] = useState<Post[] | null>(null);
+  /** True while GET /board/hashtag/:tag is in flight. */
+  const [hashtagLoading, setHashtagLoading] = useState(false);
   /**
    * Totals for the whole tag, from the same response. The header states a
    * count for the tag, so it cannot be read off the loaded page (which stops at
@@ -2044,6 +2046,7 @@ const App: React.FC = () => {
     setHashtagBoards(null);
     // Never carry one tag's totals onto the next tag's page.
     setHashtagStats(null);
+    setHashtagLoading(true);
 
     (async () => {
       try {
@@ -2054,6 +2057,8 @@ const App: React.FC = () => {
         }
       } catch {
         // Fall back to filtering whatever the feed already has.
+      } finally {
+        if (!cancelled) setHashtagLoading(false);
       }
     })();
 
@@ -2521,6 +2526,7 @@ const App: React.FC = () => {
               // Server results for this tag; the loaded feed until they arrive.
               posts={hashtagBoards ?? posts}
               stats={hashtagStats}
+              loading={hashtagLoading}
               onBack={closeOverlay}
               onCreateBoard={handleCreateBoardForHashtag}
               onSelectUser={handleSelectUser}
