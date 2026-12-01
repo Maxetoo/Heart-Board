@@ -131,7 +131,7 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-6 lg:gap-8 items-stretch">
         
         {/* SLOT 1: Specialized Hashtag Hero Card (Matching reference image) */}
-        <div className="bg-white rounded-[2.5rem] p-6 sm:p-8 border border-gray-100 shadow-2xs hover:shadow-md transition-all flex flex-col items-center justify-center text-center aspect-[380/474] relative overflow-hidden group">
+        <div className="w-full bg-white rounded-[2.5rem] px-6 py-12 sm:p-8 border border-gray-100 shadow-2xs hover:shadow-md transition-all flex flex-col items-center justify-center text-center sm:aspect-[380/474] relative overflow-hidden group">
           
           {/* Subtle background glow */}
           <div className="absolute inset-0 bg-gradient-to-b from-rose-50/30 to-transparent pointer-events-none" />
@@ -158,20 +158,20 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
           </div>
 
           {/* Hashtag Title */}
-          <h1 className="text-xl sm:text-3xl font-extrabold text-[#1A1B25] tracking-tight mb-4 sm:mb-3 truncate max-w-full px-1">
+          <h1 className="shrink-0 text-xl sm:text-3xl font-extrabold text-[#1A1B25] tracking-tight mb-4 sm:mb-3 truncate max-w-full px-1">
             {cleanHashtag}
           </h1>
 
           {/* Add Message CTA Button */}
           <button
             onClick={() => onCreateBoard(cleanHashtag)}
-            className="bg-[#FE6349] hover:bg-[#e05238] active:scale-95 text-white text-base font-extrabold px-7 py-3 rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer mb-5 flex items-center gap-1.5"
+            className="bg-[#FE6349] hover:bg-[#e05238] active:scale-95 shrink-0 text-white text-base font-extrabold px-7 py-3 rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer mb-5 flex items-center gap-1.5"
           >
             <span>Add Message</span>
           </button>
 
           {/* Sub-stats label */}
-          <p className="text-sm font-semibold text-[#808897] tracking-tight truncate max-w-full">
+          <p className="shrink-0 text-sm font-semibold text-[#808897] tracking-tight truncate max-w-full">
             {boardsDisplay} &nbsp;|&nbsp; {messagesDisplay} &nbsp;|&nbsp; {curatorsDisplay}
           </p>
         </div>
