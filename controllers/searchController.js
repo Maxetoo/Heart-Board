@@ -87,7 +87,29 @@ const search = async (req, res) => {
           // that matched on one tag would contribute all of its others too.
           // Browsing has nothing to narrow to, so every tag counts.
           ...(browsing ? [] : [{ $match: { tags: rx } }]),
-          { $group: { _id: '$tags', count: { $sum: 1 } } },
+          {
+            $group: {
+              _id: '$tags',
+              count: { $sum: 1 },
+              // The newest board under this tag that has artwork, for the
+              // hashtag card's thumbnail. $max on a sub-document compares its
+              // fields in order, so `at` (createdAt, or null for a board with
+              // no face message yet) decides which board wins.
+              latest: {
+                $max: {
+                  at: { $cond: [{ $ifNull: ['$preview.updatedAt', false] }, '$createdAt', null] },
+                  _id: '$_id',
+                  slug: '$slug',
+                  title: '$title',
+                  owner: '$owner',
+                  tier: '$tier',
+                  coverImage: '$coverImage',
+                  style: '$style',
+                  preview: '$preview',
+                },
+              },
+            },
+          },
           { $sort: { count: -1 } },
           { $limit: limit },
         ])
@@ -98,7 +120,15 @@ const search = async (req, res) => {
     query: q,
     users,
     boards,
-    hashtags: hashtagAgg.map((h) => ({ tag: h._id, count: h.count })),
+    hashtags: hashtagAgg.map((h) => {
+      const { at, ...latest } = h.latest || {};
+      return {
+        tag: h._id,
+        count: h.count,
+        // Null when no board under the tag has a face message yet.
+        latestBoard: at ? { ...latest, visibility: 'public' } : null,
+      };
+    }),
   });
 };
 

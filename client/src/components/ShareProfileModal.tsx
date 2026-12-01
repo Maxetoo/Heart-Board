@@ -149,6 +149,8 @@ export interface ShareData {
   boardCanvasElements?: CanvasElement[];
   boardContent?: string;
   boardImage?: string;
+  /** Overrides the line under the title (e.g. a hashtag's call to action). */
+  subtitle?: string;
   // URL override if needed
   url?: string;
 }
@@ -216,11 +218,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     ? (effectiveData.userHandle?.startsWith('@') ? effectiveData.userHandle : `@${effectiveData.userHandle || 'user'}`)
     : (effectiveData.boardTitle || (effectiveData.boardAuthorName ? `${effectiveData.boardAuthorName}'s Board` : 'Heartboard'));
 
-  const displaySubtitle = isProfile
+  const displaySubtitle = effectiveData.subtitle ?? (isProfile
     ? 'Write messages on my Heartboard wall'
     : isBoardArt
       ? 'Leave your message on this board'
-      : 'Write messages on this heartboard';
+      : 'Write messages on this heartboard');
 
   // Construct target URL.
   //

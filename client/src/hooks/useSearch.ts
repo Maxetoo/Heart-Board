@@ -8,18 +8,19 @@ const EMPTY: SearchResults = { query: '', users: [], boards: [], hashtags: [] };
 export interface SearchState {
   users: RegisteredUser[];
   boards: Post[];
-  hashtags: { tag: string; count: number }[];
+  hashtags: { tag: string; count: number; latestPost?: Post }[];
   loading: boolean;
   /** True once a query long enough to search has been issued. */
   active: boolean;
 }
 
 /**
- * How many of each kind to pull down. The panel reveals seven at a time, so
+ * How many of each kind to pull down. The panel reveals 7 at a time (10 on
+ * large screens), so
  * this is the pool the "Show more" buttons page through without another
  * request.
  */
-const RESULT_POOL = 24;
+const RESULT_POOL = 30;
 
 /**
  * Debounced platform search.
@@ -81,7 +82,11 @@ export function useSearch(
   return {
     users: results.users.map(userToRegisteredUser),
     boards: results.boards.map((b) => boardToPost(b, currentUserId)),
-    hashtags: results.hashtags,
+    hashtags: results.hashtags.map((h) => ({
+      tag: h.tag,
+      count: h.count,
+      latestPost: h.latestBoard ? boardToPost(h.latestBoard, currentUserId) : undefined,
+    })),
     loading,
     active,
   };

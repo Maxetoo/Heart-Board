@@ -30,7 +30,7 @@ import { matchesCategory, categoryIdOf } from './lib/categories';
 import { useBoardsChanged } from './lib/boardEvents';
 import { PostCard } from './components/PostCard';
 import { MediaModal } from './components/MediaModal';
-import { CreateAppreciationModal, SEMANTIC_HEARTS } from './components/CreateAppreciationModal';
+import { CreateAppreciationModal, CanvasReadOnlyCard, SEMANTIC_HEARTS } from './components/CreateAppreciationModal';
 import { FilterModal, FILTER_OPTIONS } from './components/FilterModal';
 import { HeartboardView } from './components/HeartboardView';
 import { HashtagView } from './components/HashtagView';
@@ -82,6 +82,14 @@ export function canViewPostPublicly(post: any) {
 
 /** People and hashtags in the search panel reveal this many at a time. */
 const SEARCH_REVEAL_STEP = 7;
+/** Reveal step on large screens (Tailwind `lg`, ≥1024px) — two full rows of 5. */
+const SEARCH_REVEAL_STEP_LG = 10;
+const LG_MEDIA_QUERY = '(min-width: 1024px)';
+
+const getRevealStep = () =>
+  typeof window !== 'undefined' && window.matchMedia(LG_MEDIA_QUERY).matches
+    ? SEARCH_REVEAL_STEP_LG
+    : SEARCH_REVEAL_STEP;
 
 interface TopNavigationProps {
   onFilterClick: () => void;
@@ -112,8 +120,32 @@ const TopNavigation: React.FC<TopNavigationProps> = ({
   onGoHome
 }) => {
   const location = useLocation();
-  const [isFullPageOpen, setIsFullPageOpen] = useState(false);
-  const [activeSearchTab, setActiveSearchTab] = useState<'all' | 'users' | 'boards' | 'hashtags'>('all');
+  const navigate = useNavigate();
+  // Set when a hashtag or person was opened from this panel; going Back to this
+  // entry reopens the panel on the same tab instead of dropping to the feed.
+  const savedPanel = (location.state as { searchPanel?: { tab: 'all' | 'users' | 'boards' | 'hashtags' } } | null)
+    ?.searchPanel;
+  const [isFullPageOpen, setIsFullPageOpen] = useState(Boolean(savedPanel));
+  const [activeSearchTab, setActiveSearchTab] = useState<'all' | 'users' | 'boards' | 'hashtags'>(
+    savedPanel?.tab ?? 'hashtags',
+  );
+
+  // Consume the saved panel once restored, so a later visit to this entry
+  // (after closing the panel) does not pop it open again.
+  useEffect(() => {
+    if (!savedPanel) return;
+    const { searchPanel: _consumed, ...rest } = (location.state as Record<string, unknown>) ?? {};
+    navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: rest });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Records the open panel on the current history entry before leaving it. */
+  const rememberPanel = () => {
+    navigate(`${location.pathname}${location.search}${location.hash}`, {
+      replace: true,
+      state: { ...((location.state as Record<string, unknown>) ?? {}), searchPanel: { tab: activeSearchTab } },
+    });
+  };
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   // Close full page search on Escape key
@@ -148,21 +180,31 @@ const TopNavigation: React.FC<TopNavigationProps> = ({
     tag: h.tag.startsWith('#') ? h.tag : `#${h.tag}`,
     count: `${h.count} ${h.count === 1 ? 'board' : 'boards'}`,
     category: 'Hashtag',
+    latestPost: h.latestPost,
   }));
 
   const hasSearchInput = searchQuery.trim().length > 0;
 
   // People and hashtags reveal a row at a time rather than dumping the whole
   // pool into the panel.
-  const [visibleUsers, setVisibleUsers] = useState(SEARCH_REVEAL_STEP);
-  const [visibleHashtags, setVisibleHashtags] = useState(SEARCH_REVEAL_STEP);
+  const [revealStep, setRevealStep] = useState(getRevealStep);
+  const [visibleUsers, setVisibleUsers] = useState(revealStep);
+  const [visibleHashtags, setVisibleHashtags] = useState(revealStep);
+
+  // Track the large-screen breakpoint so People and Hashtags show 10 at a time on desktop.
+  useEffect(() => {
+    const mql = window.matchMedia(LG_MEDIA_QUERY);
+    const onChange = () => setRevealStep(getRevealStep());
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
 
   // A new result set starts from the first page again — otherwise a query that
   // returns three people keeps a "Show more" count from the previous one.
   useEffect(() => {
-    setVisibleUsers(SEARCH_REVEAL_STEP);
-    setVisibleHashtags(SEARCH_REVEAL_STEP);
-  }, [searchQuery, activeSearchTab]);
+    setVisibleUsers(revealStep);
+    setVisibleHashtags(revealStep);
+  }, [searchQuery, activeSearchTab, revealStep]);
 
   // How many results the ACTIVE tab has. The empty state used to require all
   // three collections to be empty, so picking "User" or "Hashtag" while only
@@ -342,17 +384,17 @@ const TopNavigation: React.FC<TopNavigationProps> = ({
                   </button>
                 </div>
 
-                {/* Filter Pills (All result, User, Boards, Hashtag) */}
+                {/* Filter Pills (Hashtag, User, Boards, All result) */}
                 <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1">
                   <button
-                    onClick={() => setActiveSearchTab('all')}
+                    onClick={() => setActiveSearchTab('hashtags')}
                     className={`px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer ${
-                      activeSearchTab === 'all'
+                      activeSearchTab === 'hashtags'
                         ? 'bg-[#1A1B25] text-white shadow-xs'
                         : 'bg-[#F8F9FB] text-[#A4ABB8] hover:text-[#666D80] hover:bg-[#ECEFF3]'
                     }`}
                   >
-                    All result
+                    Hashtag
                   </button>
 
                   <button
@@ -378,14 +420,14 @@ const TopNavigation: React.FC<TopNavigationProps> = ({
                   </button>
 
                   <button
-                    onClick={() => setActiveSearchTab('hashtags')}
+                    onClick={() => setActiveSearchTab('all')}
                     className={`px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer ${
-                      activeSearchTab === 'hashtags'
+                      activeSearchTab === 'all'
                         ? 'bg-[#1A1B25] text-white shadow-xs'
                         : 'bg-[#F8F9FB] text-[#A4ABB8] hover:text-[#666D80] hover:bg-[#ECEFF3]'
                     }`}
                   >
-                    Hashtag
+                    All result
                   </button>
                 </div>
               </div>
@@ -395,7 +437,72 @@ const TopNavigation: React.FC<TopNavigationProps> = ({
             <div className="flex-grow overflow-y-auto px-4 sm:px-8 md:px-12 py-6 bg-white">
               <div className="max-w-[1400px] mx-auto space-y-10 pb-16">
 
-                {/* 1. User Accounts Section */}
+                {/* 1. Popular Hashtags Section */}
+                {(activeSearchTab === 'all' || activeSearchTab === 'hashtags') && popularHashtags.length > 0 && (
+                  <section className="space-y-3">
+                    <h2 className="text-xs sm:text-sm font-semibold text-gray-400 tracking-normal">
+                      {hasSearchInput ? 'Hashtags' : 'Most used hashtags'}
+                    </h2>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
+                      {popularHashtags.slice(0, visibleHashtags).map((h) => (
+                        <div
+                          key={h.tag}
+                          onClick={() => {
+                            setIsFullPageOpen(false);
+                            if (onSelectHashtag) {
+                              rememberPanel();
+                              onSelectHashtag(h.tag);
+                            } else {
+                              setSearchQuery(h.tag);
+                              setActiveSearchTab('all');
+                            }
+                          }}
+                          className="bg-white rounded-[28px] p-6 border border-gray-100 shadow-2xs hover:shadow-md hover:border-rose-200 transition-all cursor-pointer flex flex-col items-center justify-center text-center group aspect-[4/5] sm:aspect-square"
+                        >
+                          {/* Circle shows the tag's newest board, its bottom
+                              clipped by the circle; '#' when there is none. */}
+                          <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-[#FFEBE8] overflow-hidden flex items-center justify-center shrink-0 mb-3 group-hover:scale-105 transition-transform">
+                            {h.latestPost ? (
+                              <div className="absolute left-1/2 top-[22%] w-[58%] aspect-[254/350] -translate-x-1/2 pointer-events-none">
+                                <CanvasReadOnlyCard
+                                  canvasElements={h.latestPost.canvasElements || []}
+                                  content={h.latestPost.content || h.latestPost.caption}
+                                  uploadedImage={h.latestPost.imageUrl || h.latestPost.mediaUrl}
+                                  authorName={h.latestPost.authorName}
+                                  activeType={h.latestPost.type === 'audio' ? 'audio' : 'text'}
+                                  showMetadata={false}
+                                />
+                              </div>
+                            ) : (
+                              <span className="text-3xl sm:text-4xl font-extrabold text-[#FE6349]">#</span>
+                            )}
+                          </div>
+
+                          <span className="text-sm sm:text-base font-bold text-gray-900 group-hover:text-[#FE6349] transition-colors truncate max-w-full px-1">
+                            #{h.tag.replace(/^#/, '')}
+                          </span>
+                          <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider mt-1">
+                            {h.count}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {popularHashtags.length > visibleHashtags && (
+                      <div className="flex justify-center pt-2">
+                        <button
+                          onClick={() => setVisibleHashtags((n) => n + revealStep)}
+                          className="px-6 py-2.5 rounded-full bg-[#F8F9FB] hover:bg-[#ECEFF3] text-[#1A1B25] text-xs font-extrabold transition-all cursor-pointer"
+                        >
+                          Show more hashtags ({popularHashtags.length - visibleHashtags})
+                        </button>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* 2. User Accounts Section */}
                 {(activeSearchTab === 'all' || activeSearchTab === 'users') && matchingUsers.length > 0 && (
                   <section className="space-y-3">
                     <h2 className="text-xs sm:text-sm font-semibold text-gray-400 tracking-normal">
@@ -409,6 +516,7 @@ const TopNavigation: React.FC<TopNavigationProps> = ({
                           onClick={() => {
                             setIsFullPageOpen(false);
                             if (onSelectUser) {
+                              rememberPanel();
                               onSelectUser(user);
                             } else {
                               setSearchQuery(user.handle);
@@ -449,7 +557,7 @@ const TopNavigation: React.FC<TopNavigationProps> = ({
                     {matchingUsers.length > visibleUsers && (
                       <div className="flex justify-center pt-2">
                         <button
-                          onClick={() => setVisibleUsers((n) => n + SEARCH_REVEAL_STEP)}
+                          onClick={() => setVisibleUsers((n) => n + revealStep)}
                           className="px-6 py-2.5 rounded-full bg-[#F8F9FB] hover:bg-[#ECEFF3] text-[#1A1B25] text-xs font-extrabold transition-all cursor-pointer"
                         >
                           Show more people ({matchingUsers.length - visibleUsers})
@@ -459,7 +567,7 @@ const TopNavigation: React.FC<TopNavigationProps> = ({
                   </section>
                 )}
 
-                {/* 2. Created Boards Section */}
+                {/* 3. Created Boards Section */}
                 {(activeSearchTab === 'all' || activeSearchTab === 'boards') && matchingBoards.length > 0 && (
                   <section className="space-y-3">
                     <h2 className="text-xs sm:text-sm font-semibold text-gray-400 tracking-normal">
@@ -481,55 +589,6 @@ const TopNavigation: React.FC<TopNavigationProps> = ({
                         </div>
                       ))}
                     </div>
-                  </section>
-                )}
-
-                {/* 3. Popular Hashtags Section */}
-                {(activeSearchTab === 'all' || activeSearchTab === 'hashtags') && popularHashtags.length > 0 && (
-                  <section className="space-y-3">
-                    <h2 className="text-xs sm:text-sm font-semibold text-gray-400 tracking-normal">
-                      {hasSearchInput ? 'Hashtags' : 'Most used hashtags'}
-                    </h2>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
-                      {popularHashtags.slice(0, visibleHashtags).map((h) => (
-                        <div
-                          key={h.tag}
-                          onClick={() => {
-                            setIsFullPageOpen(false);
-                            if (onSelectHashtag) {
-                              onSelectHashtag(h.tag);
-                            } else {
-                              setSearchQuery(h.tag);
-                              setActiveSearchTab('all');
-                            }
-                          }}
-                          className="bg-white rounded-[28px] p-6 border border-gray-100 shadow-2xs hover:shadow-md hover:border-rose-200 transition-all cursor-pointer flex flex-col items-center justify-center text-center group aspect-[4/5] sm:aspect-square"
-                        >
-                          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#FFEBE8] flex items-center justify-center shrink-0 mb-3 group-hover:scale-105 transition-transform">
-                            <span className="text-3xl sm:text-4xl font-extrabold text-[#FE6349]">#</span>
-                          </div>
-
-                          <span className="text-sm sm:text-base font-bold text-gray-900 group-hover:text-[#FE6349] transition-colors truncate max-w-full px-1">
-                            #{h.tag.replace(/^#/, '')}
-                          </span>
-                          <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider mt-1">
-                            {h.count}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {popularHashtags.length > visibleHashtags && (
-                      <div className="flex justify-center pt-2">
-                        <button
-                          onClick={() => setVisibleHashtags((n) => n + SEARCH_REVEAL_STEP)}
-                          className="px-6 py-2.5 rounded-full bg-[#F8F9FB] hover:bg-[#ECEFF3] text-[#1A1B25] text-xs font-extrabold transition-all cursor-pointer"
-                        >
-                          Show more hashtags ({popularHashtags.length - visibleHashtags})
-                        </button>
-                      </div>
-                    )}
                   </section>
                 )}
 
@@ -1925,7 +1984,7 @@ const App: React.FC = () => {
    * 40 boards) — and it used to be hard-coded mock text, "1.2M Board | 800k
    * Message", whatever the tag actually held.
    */
-  const [hashtagStats, setHashtagStats] = useState<{ boards: number; messages: number } | null>(null);
+  const [hashtagStats, setHashtagStats] = useState<{ boards: number; messages: number; curators: number } | null>(null);
 
   useEffect(() => {
     if (!profileHandle) {
@@ -1988,10 +2047,10 @@ const App: React.FC = () => {
 
     (async () => {
       try {
-        const { boards, pagination, totalMessages } = await boardApi.getBoardsByHashtag(hashtagTag, { limit: 40 });
+        const { boards, pagination, totalMessages, totalCurators } = await boardApi.getBoardsByHashtag(hashtagTag, { limit: 40 });
         if (!cancelled) {
           setHashtagBoards(boards.map((b) => boardToPost(b, currentUser?.id)));
-          setHashtagStats({ boards: pagination.total, messages: totalMessages });
+          setHashtagStats({ boards: pagination.total, messages: totalMessages, curators: totalCurators });
         }
       } catch {
         // Fall back to filtering whatever the feed already has.

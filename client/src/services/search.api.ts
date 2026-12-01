@@ -5,7 +5,14 @@ export interface SearchResults {
   query: string;
   users: UserDTO[];
   boards: BoardDTO[];
-  hashtags: { tag: string; count: number }[];
+  hashtags: HashtagResultDTO[];
+}
+
+export interface HashtagResultDTO {
+  tag: string;
+  count: number;
+  /** Newest board under the tag that has artwork; null when none does. */
+  latestBoard?: BoardDTO | null;
 }
 
 /**

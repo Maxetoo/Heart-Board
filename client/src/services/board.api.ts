@@ -169,6 +169,8 @@ export async function getBoardsByHashtag(tag: string, params: { page?: number; l
     total: number;
     /** Messages across every board on the tag, not just this page. */
     totalMessages?: number;
+    /** Distinct signed-in people who left a message on the tag's boards. */
+    totalCurators?: number;
     page: number;
     pages: number;
   }>(`/board/hashtag/${encodeURIComponent(tag.replace(/^#/, ''))}`, {
@@ -178,6 +180,7 @@ export async function getBoardsByHashtag(tag: string, params: { page?: number; l
   return {
     boards: data.boards,
     totalMessages: data.totalMessages ?? 0,
+    totalCurators: data.totalCurators ?? 0,
     pagination: {
       total: data.total,
       page: data.page,

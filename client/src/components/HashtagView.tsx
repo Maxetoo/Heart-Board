@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { 
   ChevronLeft, 
-  Plus, 
   Hash, 
   Share2
 } from 'lucide-react';
 import { PostCard } from './PostCard';
 import { RegisteredUser, PostVisibility } from '../types';
 import { ShareProfileModal } from './ShareProfileModal';
+import { CanvasReadOnlyCard } from './CreateAppreciationModal';
 import { formatCount, plural } from '../lib/format';
 
 export interface HashtagViewProps {
@@ -22,7 +22,7 @@ export interface HashtagViewProps {
    * Totals for the whole tag, from GET /board/hashtag/:tag. Null until they
    * arrive, or if that request failed — the view then counts what it has.
    */
-  stats?: { boards: number; messages: number } | null;
+  stats?: { boards: number; messages: number; curators?: number } | null;
 }
 
 export const HashtagView: React.FC<HashtagViewProps> = ({
@@ -92,8 +92,16 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
   const messageCount =
     stats?.messages ??
     matchingPosts.reduce((sum, p) => sum + (Number(p.messageCount) || 0), 0);
+  const curatorCount = stats?.curators ?? 0;
   const boardsDisplay = `${formatCount(boardCount)} ${plural(boardCount, 'Board')}`;
   const messagesDisplay = `${formatCount(messageCount)} ${plural(messageCount, 'Message')}`;
+  const curatorsDisplay = `${formatCount(curatorCount)} ${plural(curatorCount, 'Curator')}`;
+
+  // The tag's newest board with something to show — its face fills the
+  // hashtag circle (and the share card) in place of a bare '#'.
+  const latestPost = [...matchingPosts]
+    .filter((p) => p.canvasElements?.length || p.content || p.imageUrl || p.mediaUrl)
+    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())[0];
 
   return (
     <div className="min-h-screen bg-white text-[#1A1B25] pt-4 pb-28 px-4 sm:px-6 md:px-8 max-w-7xl mx-auto font-sans antialiased select-none">
@@ -123,35 +131,48 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-6 lg:gap-8 items-stretch">
         
         {/* SLOT 1: Specialized Hashtag Hero Card (Matching reference image) */}
-        <div className="bg-white rounded-2xl sm:rounded-[2.5rem] p-3 sm:p-8 border border-gray-100 shadow-2xs hover:shadow-md transition-all flex flex-col items-center justify-center text-center aspect-[380/474] relative overflow-hidden group">
+        <div className="bg-white rounded-[2.5rem] p-6 sm:p-8 border border-gray-100 shadow-2xs hover:shadow-md transition-all flex flex-col items-center justify-center text-center aspect-[380/474] relative overflow-hidden group">
           
           {/* Subtle background glow */}
           <div className="absolute inset-0 bg-gradient-to-b from-rose-50/30 to-transparent pointer-events-none" />
 
-          {/* Hashtag Avatar Circle */}
-          <div className="w-14 h-14 sm:w-32 sm:h-32 rounded-full bg-[#FAF0EC] border-2 border-rose-100/60 flex items-center justify-center shrink-0 mb-2 sm:mb-4 shadow-2xs relative overflow-hidden group-hover:scale-105 transition-transform">
-            <div className="w-8 h-8 sm:w-20 sm:h-20 rounded-full bg-[#FFB5A9]/20 flex items-center justify-center text-[#FE6349]">
-              <Hash className="w-4 h-4 sm:w-12 sm:h-12 stroke-[2.5]" />
-            </div>
+          {/* Hashtag Avatar Circle: the newest board, its bottom clipped by
+              the circle; '#' while the tag has none. */}
+          <div className="w-44 h-44 sm:w-32 sm:h-32 rounded-full bg-[#FAF0EC] flex items-center justify-center shrink-0 mb-5 sm:mb-4 relative overflow-hidden group-hover:scale-105 transition-transform">
+            {latestPost ? (
+              <div className="absolute left-1/2 top-[22%] w-[58%] aspect-[254/350] -translate-x-1/2 pointer-events-none">
+                <CanvasReadOnlyCard
+                  canvasElements={latestPost.canvasElements || []}
+                  content={latestPost.content || latestPost.caption}
+                  uploadedImage={latestPost.imageUrl || latestPost.mediaUrl}
+                  authorName={latestPost.authorName}
+                  activeType={latestPost.type === 'audio' ? 'audio' : 'text'}
+                  showMetadata={false}
+                />
+              </div>
+            ) : (
+              <div className="w-24 h-24 sm:w-20 sm:h-20 rounded-full bg-[#FFB5A9]/20 flex items-center justify-center text-[#FE6349]">
+                <Hash className="w-12 h-12 stroke-[2.5]" />
+              </div>
+            )}
           </div>
 
           {/* Hashtag Title */}
-          <h1 className="text-sm sm:text-3xl font-extrabold text-[#1A1B25] tracking-tight mb-2 sm:mb-3 truncate max-w-full px-1">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-[#1A1B25] tracking-tight mb-4 sm:mb-3 truncate max-w-full px-1">
             {cleanHashtag}
           </h1>
 
-          {/* Create Board CTA Button */}
+          {/* Add Message CTA Button */}
           <button
             onClick={() => onCreateBoard(cleanHashtag)}
-            className="bg-[#FE6349] hover:bg-[#e05238] active:scale-95 text-white text-xs sm:text-base font-extrabold px-3 py-1.5 sm:px-7 sm:py-3 rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer mb-2 sm:mb-5 flex items-center gap-1.5"
+            className="bg-[#FE6349] hover:bg-[#e05238] active:scale-95 text-white text-base font-extrabold px-7 py-3 rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer mb-5 flex items-center gap-1.5"
           >
-            <Plus className="w-3 h-3 sm:w-4 sm:h-4 stroke-[3]" />
-            <span>Create Board</span>
+            <span>Add Message</span>
           </button>
 
           {/* Sub-stats label */}
-          <p className="text-[10px] sm:text-sm font-semibold text-[#808897] tracking-tight truncate max-w-full">
-            {boardsDisplay} &nbsp;|&nbsp; {messagesDisplay}
+          <p className="text-sm font-semibold text-[#808897] tracking-tight truncate max-w-full">
+            {boardsDisplay} &nbsp;|&nbsp; {messagesDisplay} &nbsp;|&nbsp; {curatorsDisplay}
           </p>
         </div>
 
@@ -182,8 +203,7 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
             onClick={() => onCreateBoard(cleanHashtag)}
             className="bg-[#FE6349] hover:bg-[#e05238] text-white font-bold text-sm px-6 py-3 rounded-full shadow-md transition-all cursor-pointer inline-flex items-center gap-2"
           >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>Create {cleanHashtag} Board</span>
+            <span>Add Message to {cleanHashtag}</span>
           </button>
         </div>
       )}
@@ -194,8 +214,13 @@ export const HashtagView: React.FC<HashtagViewProps> = ({
         onClose={() => setIsShareModalOpen(false)}
         shareData={{
           type: 'board',
-          boardTitle: `${cleanHashtag} Community`,
-          boardTheme: '#149B88',
+          boardTitle: cleanHashtag,
+          boardTheme: latestPost?.theme || '#FAF0EC',
+          // The tag's newest board as the card art, like the hashtag circle.
+          boardCanvasElements: latestPost?.canvasElements,
+          boardContent: latestPost?.content || latestPost?.caption,
+          boardImage: latestPost?.imageUrl || latestPost?.mediaUrl,
+          subtitle: `${boardsDisplay} · ${messagesDisplay} · ${curatorsDisplay}`,
           // ShareProfileModal only builds profile and board links, so a hashtag
           // has to supply its own. It was /#tag-<tag>, a prototype HashRouter
           // link that resolves to nothing under BrowserRouter.

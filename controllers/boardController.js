@@ -943,10 +943,23 @@ const getBoardsByHashtag = async (req, res) => {
 
   await attachReactionCounts(boards);
 
+  // Curators: distinct signed-in people who left a message on any board under
+  // the tag (guests have no sender, so they are not counted).
+  // (find, not distinct: distinct is not part of Stable API v1.)
+  const tagBoardIds = (await Board.find(filter).select('_id').lean()).map((b) => b._id);
+  const curatorAgg = tagBoardIds.length
+    ? await Message.aggregate([
+        { $match: { context: 'board', board: { $in: tagBoardIds }, sender: { $ne: null } } },
+        { $group: { _id: '$sender' } },
+        { $count: 'total' },
+      ])
+    : [];
+
   res.status(StatusCodes.OK).json({
     boards,
     total,
     totalMessages: messageTotals[0]?.messages ?? 0,
+    totalCurators: curatorAgg[0]?.total ?? 0,
     page,
     pages: Math.ceil(total / limit),
   });
